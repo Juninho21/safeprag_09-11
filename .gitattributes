@@ -1,0 +1,30 @@
+# Normaliza arquivos de texto e força LF nos principais tipos
+* text=auto
+
+# Enforce LF for common text/code files
+*.js   text eol=lf
+*.ts   text eol=lf
+*.tsx  text eol=lf
+*.jsx  text eol=lf
+*.css  text eol=lf
+*.scss text eol=lf
+*.md   text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.sql  text eol=lf
+*.gradle text eol=lf
+*.pro   text eol=lf
+
+# SVG é texto; manter LF
+*.svg  text eol=lf
+
+# Binários (não normalizar)
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.pdf  binary
+*.ico  binary
+*.zip  binary
