@@ -295,6 +295,30 @@ const downloadPDFWeb = async (base64Data: string, orderNumber: string): Promise<
 export const generateServiceOrderPDF = async (
   serviceData: ServiceOrderPDFData
 ) => {
+  // Verificação de assinatura antes de gerar PDF
+  try {
+    const { storageService } = await import('./storageService');
+    const { billingService } = await import('./billingService');
+    const userData = storageService.getUserData();
+    const role = (userData?.role || 'cliente') as 'admin' | 'controlador' | 'cliente';
+    const company = storageService.getCompany();
+    const companyId: string = company?.id?.toString?.() || company?.cnpj || 'default-company';
+    if (role !== 'cliente') {
+      try {
+        const status = await billingService.getStatus(companyId);
+        if (!status?.active) {
+          throw new Error('Assinatura inativa. Geração de PDF bloqueada para administradores e controladores.');
+        }
+      } catch (e) {
+        // Mensagem clara ao usuário
+        const msg = e instanceof Error ? e.message : 'Falha ao validar assinatura';
+        throw new Error(msg);
+      }
+    }
+  } catch (precheckError) {
+    console.error('[Billing] Bloqueio de geração de PDF:', precheckError);
+    throw precheckError;
+  }
   // Garantir que o array de serviços exista
   if (!serviceData.services) {
     // Se não existir, criar um array com o serviço único (para compatibilidade)
@@ -1666,6 +1690,24 @@ export const sharePDFFromStorage = async (orderNumber: string): Promise<void> =>
 export const generateEditableServiceOrderPDF = async (
   serviceData: ServiceOrderPDFData
 ): Promise<void> => {
+  // Verificação de assinatura antes de gerar PDF editável
+  try {
+    const { storageService } = await import('./storageService');
+    const { billingService } = await import('./billingService');
+    const userData = storageService.getUserData();
+    const role = (userData?.role || 'cliente') as 'admin' | 'controlador' | 'cliente';
+    const company = storageService.getCompany();
+    const companyId: string = company?.id?.toString?.() || company?.cnpj || 'default-company';
+    if (role !== 'cliente') {
+      const status = await billingService.getStatus(companyId);
+      if (!status?.active) {
+        throw new Error('Assinatura inativa. Geração de PDF bloqueada para administradores e controladores.');
+      }
+    }
+  } catch (precheckError) {
+    console.error('[Billing] Bloqueio de geração de PDF (editável):', precheckError);
+    throw precheckError;
+  }
   try {
     // Buscar dados da empresa
     const companyData = await getCompanyData();

@@ -6,6 +6,9 @@ import { Clock, MapPin, User, Pencil, Trash2, X, Play, AlertCircle, Phone, Build
 // import { toast } from 'react-toastify';
 import { createServiceOrder, registerNoService, hasActiveSchedule, hasActiveScheduleAsync } from '../services/ordemServicoService';
 import { getClients } from '../services/clientStorage';
+import { useAuth } from '../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { SystemMessageBox } from './SystemMessageBox';
 
 interface ScheduleListProps {
   schedules: Schedule[];
@@ -25,6 +28,10 @@ export const ScheduleList: React.FC<ScheduleListProps> = ({
   onScheduleUpdate,
   onOSStart,
 }) => {
+  const { role } = useAuth();
+  const navigate = useNavigate();
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [messageConfig, setMessageConfig] = useState<{ title?: string; message: string; variant?: 'warning' | 'error' | 'info'; primaryLabel?: string; onPrimary?: () => void; secondaryLabel?: string; onSecondary?: () => void } | null>(null);
   const [selectedSchedule, setSelectedSchedule] = useState<Schedule | null>(null);
   const [showActionsModal, setShowActionsModal] = useState(false);
   const [showNoServiceModal, setShowNoServiceModal] = useState(false);
@@ -232,12 +239,14 @@ export const ScheduleList: React.FC<ScheduleListProps> = ({
         onScheduleUpdate();
         onOSStart();
       } catch (error) {
-        if (error instanceof Error) {
-          // toast.error(error.message);
-          console.error(error.message);
-        } else {
-          // toast.error('Erro ao iniciar Ordem de Serviço');
-          console.error('Erro ao iniciar Ordem de Serviço');
+        const msg = error instanceof Error ? error.message : 'Erro ao iniciar Ordem de Serviço';
+        console.error(msg);
+        // Exibir mensagem ao usuário e redirecionar para Plano Mensal quando assinatura estiver inativa
+        if (typeof window !== 'undefined') {
+          try { alert(msg); } catch {}
+          if (msg.toLowerCase().includes('assinatura inativa')) {
+            window.location.href = '/configuracoes/plano-mensal';
+          }
         }
       }
     }
@@ -325,12 +334,60 @@ export const ScheduleList: React.FC<ScheduleListProps> = ({
       onScheduleUpdate(); // Atualiza a lista de agendamentos
     } catch (error) {
       console.error('Erro ao iniciar ordem de serviço:', error);
-      // toast.error(error instanceof Error ? error.message : 'Erro ao iniciar ordem de serviço');
-      console.error(error instanceof Error ? error.message : 'Erro ao iniciar ordem de serviço');
+      const msg = error instanceof Error ? error.message : 'Erro ao iniciar ordem de serviço';
+      console.error(msg);
+      // Exibir mensagem estilizada conforme papel e opcionalmente redirecionar
+      if (msg.toLowerCase().includes('assinatura inativa')) {
+        const isController = role === 'controlador';
+        const isAdmin = role === 'admin';
+        if (isController) {
+          setMessageConfig({
+            title: 'Atenção',
+            message: 'Não é possível iniciar ordem de serviço, entre em contato com o seu gestor!',
+            variant: 'warning',
+            primaryLabel: 'Entendi',
+            onPrimary: () => setMessageOpen(false),
+          });
+          setMessageOpen(true);
+        } else if (isAdmin) {
+          setMessageConfig({
+            title: 'Assinatura inativa',
+            message: 'Assinatura inativa. Não é possível iniciar ordem de serviço, escolha um plano!',
+            variant: 'error',
+            primaryLabel: 'Escolher plano',
+            onPrimary: () => {
+              setMessageOpen(false);
+              navigate('/configuracoes/plano-mensal');
+            },
+            secondaryLabel: 'Cancelar',
+            onSecondary: () => setMessageOpen(false),
+          });
+          setMessageOpen(true);
+        } else {
+          setMessageConfig({
+            title: 'Atenção',
+            message: 'Assinatura inativa. Entre em contato com o administrador.',
+            variant: 'warning',
+            primaryLabel: 'Ok',
+            onPrimary: () => setMessageOpen(false),
+          });
+          setMessageOpen(true);
+        }
+      } else {
+        setMessageConfig({
+          title: 'Erro',
+          message: msg,
+          variant: 'error',
+          primaryLabel: 'Ok',
+          onPrimary: () => setMessageOpen(false),
+        });
+        setMessageOpen(true);
+      }
     }
   };
 
   return (
+    <>
     <div className="mt-6 pb-36">
       <h2 className="text-lg font-semibold mb-4">
         Agendamentos para {format(selectedDate, "dd 'de' MMMM", { locale: ptBR })}
@@ -623,5 +680,17 @@ export const ScheduleList: React.FC<ScheduleListProps> = ({
         </div>
       )}
     </div>
+    {messageConfig && (
+      <SystemMessageBox
+        isOpen={messageOpen}
+        onClose={() => setMessageOpen(false)}
+        title={messageConfig.title}
+        message={messageConfig.message}
+        variant={messageConfig.variant}
+        primaryAction={{ label: messageConfig.primaryLabel || 'Ok', onClick: messageConfig.onPrimary || (() => setMessageOpen(false)) }}
+        secondaryAction={messageConfig.secondaryLabel && messageConfig.onSecondary ? { label: messageConfig.secondaryLabel, onClick: messageConfig.onSecondary } : undefined}
+      />
+    )}
+    </>
   );
 };

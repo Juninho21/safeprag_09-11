@@ -9,6 +9,9 @@ import { fileSharingService } from '../../services/fileSharingService';
 import { Capacitor } from '@capacitor/core';
 // import { toast } from 'react-toastify';
 import { Download, FileText, Search, X, Share as ShareIcon } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import { storageService } from '../../services/storageService';
+import { billingService } from '../../services/billingService';
 
 interface StoredPDF {
   orderNumber: string;
@@ -22,6 +25,10 @@ interface DownloadsManagementProps {
 }
 
 const DownloadsManagement: React.FC<DownloadsManagementProps> = () => {
+  const { role } = useAuth();
+  const company = storageService.getCompany();
+  const companyId: string = company?.id?.toString?.() || company?.cnpj || 'default-company';
+  const [billingInactive, setBillingInactive] = useState(false);
   const [filters, setFilters] = useState({
     orderNumber: '',
     clientName: '',
@@ -39,6 +46,17 @@ const DownloadsManagement: React.FC<DownloadsManagementProps> = () => {
       await loadPDFs();
     };
     fetchPDFs();
+    // Carrega status de assinatura para restringir acesso de admin/controlador
+    (async () => {
+      try {
+        const status = await billingService.getStatus(companyId);
+        setBillingInactive(!status?.active);
+      } catch (e) {
+        console.warn('Falha ao obter status de assinatura:', e);
+        // Por segurança, não bloqueia cliente; bloqueia apenas ações para roles não cliente se status é desconhecido
+        setBillingInactive(false);
+      }
+    })();
   }, []);
 
   const loadPDFs = async () => {
@@ -152,6 +170,10 @@ const DownloadsManagement: React.FC<DownloadsManagementProps> = () => {
   };
 
   const handleDownloadPDF = async (orderNumber: string) => {
+    if (billingInactive && role !== 'cliente') {
+      console.error('Assinatura inativa. Apenas clientes podem realizar downloads.');
+      return;
+    }
     try {
       console.log('Iniciando compartilhamento para OS:', orderNumber);
       console.log('Plataforma detectada:', Capacitor.getPlatform());
@@ -234,6 +256,11 @@ const DownloadsManagement: React.FC<DownloadsManagementProps> = () => {
   return (
     <div className="space-y-4 sm:space-y-6">
       <h2 className="text-xl font-bold mb-4">Downloads de Ordens de Serviço</h2>
+      {billingInactive && role !== 'cliente' && (
+        <div className="p-3 bg-yellow-50 text-yellow-700 rounded">
+          Assinatura inativa: acesso restrito. Somente clientes podem fazer downloads.
+        </div>
+      )}
       
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <Input
@@ -311,15 +338,16 @@ const DownloadsManagement: React.FC<DownloadsManagementProps> = () => {
                     <div className="font-semibold">OS: {item.orderNumber}</div>
                     <div className="text-sm text-gray-500">Data: {formatDate(item.createdAt)}</div>
                   </div>
-                  <Button 
-                    variant="warning"
-                    onClick={() => handleDownloadPDF(item.orderNumber)}
-                    size="sm"
-                    className="flex items-center gap-1"
-                  >
-                    <ShareIcon size={16} />
-                    Compartilhar
-                  </Button>
+                    <Button 
+                      variant="warning"
+                      onClick={() => handleDownloadPDF(item.orderNumber)}
+                      disabled={billingInactive && role !== 'cliente'}
+                      size="sm"
+                      className="flex items-center gap-1"
+                    >
+                      <ShareIcon size={16} />
+                      Compartilhar
+                    </Button>
                 </div>
                 
                 <div className="space-y-1">
@@ -359,6 +387,7 @@ const DownloadsManagement: React.FC<DownloadsManagementProps> = () => {
                       <Button 
                         variant="warning"
                         onClick={() => handleDownloadPDF(item.orderNumber)}
+                        disabled={billingInactive && role !== 'cliente'}
                         size="sm"
                         className="flex items-center gap-1"
                       >

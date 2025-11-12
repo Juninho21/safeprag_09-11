@@ -142,6 +142,22 @@ export const createServiceOrder = async (schedule: Schedule): Promise<ServiceOrd
   console.log('📱 MODO OFFLINE: Criando nova ordem de serviço para o agendamento:', schedule);
 
   try {
+    // Verificação de assinatura ativa antes de permitir criação de OS
+    try {
+      const { storageService } = await import('./storageService');
+      const { billingService } = await import('./billingService');
+      const company = storageService.getCompany();
+      const companyId: string = company?.id?.toString?.() || company?.cnpj || 'default-company';
+      const status = await billingService.getStatus(companyId);
+      if (!status?.active) {
+        throw new Error('Assinatura inativa. Não é possível iniciar ordem de serviço.');
+      }
+    } catch (billingError: any) {
+      const msg = billingError?.message || 'Falha ao validar assinatura. Não é possível iniciar ordem de serviço.';
+      console.error('[Billing] Bloqueio na criação de OS:', msg);
+      throw new Error(msg);
+    }
+
     // Verificar se já existe uma OS ativa para este agendamento
     const existingOrders = await getAllServiceOrders();
     const activeOrder = existingOrders.find(order => 

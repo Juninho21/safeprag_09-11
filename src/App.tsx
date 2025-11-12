@@ -21,6 +21,9 @@ import { getActiveServiceOrder, approveServiceOrder, updateScheduleStatus, finis
 import { fileSharingService } from './services/fileSharingService';
 import { v4 as uuidv4 } from 'uuid';
 import { STORAGE_KEYS } from './services/storageKeys';
+import { useAuth } from './contexts/AuthContext';
+import { RequireRole } from './components/Auth/RequireRole';
+import DownloadsManagement from './components/ServiceOrders/DownloadsManagement';
 // Removido: import de dados de exemplo
 
 interface State {
@@ -360,6 +363,7 @@ interface ServiceDataForPDF {
 
 function App() {
   const [activeTab, setActiveTab] = useState('schedule');
+  const { role } = useAuth();
   const [state, dispatch] = useReducer(reducer, initialState);
   const [serviceType, setServiceType] = useState('');
   const [location, setLocation] = useState('');
@@ -1521,11 +1525,31 @@ function App() {
 
   console.log('Estado atual:', { activeTab, state });
 
-  const navItems = [
+  const allItems = [
     { id: 'schedule', label: 'Agenda', icon: Calendar },
     { id: 'activity', label: 'Atividade', icon: Activity },
+    { id: 'downloads', label: 'Downloads', icon: Download },
     { id: 'settings', label: 'Configurações', icon: Settings },
   ];
+
+  // Define itens permitidos por papel
+  const allowedIdsByRole: Record<string, string[]> = {
+    admin: ['schedule', 'activity', 'downloads', 'settings'],
+    controlador: ['schedule', 'activity', 'downloads'],
+    cliente: ['downloads']
+  };
+
+  const allowedIds = allowedIdsByRole[role || 'cliente'] || ['downloads'];
+  const navItems = allItems.filter(item => allowedIds.includes(item.id));
+
+  // Ajusta aba ativa se não for permitida
+  useEffect(() => {
+    if (!allowedIds.includes(activeTab)) {
+      // Define aba padrão por papel
+      const defaultTab = role === 'cliente' ? 'downloads' : (role === 'controlador' ? 'schedule' : 'schedule');
+      setActiveTab(defaultTab);
+    }
+  }, [role]);
 
   const getActiveServiceOrder = () => {
     const savedOrders = localStorage.getItem('safeprag_service_orders');
@@ -1584,61 +1608,76 @@ function App() {
     <KeepAliveProvider>
       <div className="flex flex-col h-screen bg-gray-100">
         {activeTab === 'schedule' && (
-          <ServiceScheduler 
-            onTabChange={handleTabChange} 
-            onOSStart={() => handleTabChange('activity')} 
-          />
+          <RequireRole allow={["admin", "controlador"]}>
+            <ServiceScheduler 
+              onTabChange={handleTabChange} 
+              onOSStart={() => handleTabChange('activity')} 
+            />
+          </RequireRole>
         )}
         {activeTab === 'activity' && (
-          <ServiceActivity
-            serviceType={serviceType}
-            targetPest={targetPest}
-            location={location}
-            observations={observations}
-            applicationMethod={applicationMethod}
-            productAmount={productAmount}
-            state={state}
-            startTime={state.startTime}
-            endTime={state.endTime}
-            isLoading={state.isLoading}
-            showDeviceModal={showDeviceModal}
-            onServiceTypeChange={handleServiceTypeChange}
-            onTargetPestChange={setTargetPest}
-            onLocationChange={setLocation}
-            onApplicationMethodChange={setApplicationMethod}
-            onProductAmountChange={setProductAmount}
-            onObservationsChange={setObservations}
-            onOpenDeviceModal={handleOpenDeviceModal}
-            onCloseDeviceModal={() => setShowDeviceModal(false)}
-            onFinishOS={handleFinishOS}
-            onApproveOS={() => setShowApprovalModal(true)}
-            onProductSelect={(product) => {
-              dispatch({
-                type: 'SET_SELECTED_PRODUCT',
-                payload: {
-                  name: product.name,
-                  activeIngredient: product.activeIngredient,
-                  chemicalGroup: product.chemicalGroup,
-                  registration: product.registration,
-                  batch: product.batch,
-                  validity: product.expirationDate,
-                  quantity: product.measure,
-                  dilution: product.diluent
-                }
-              });
-            }}
-            onDeviceChange={handleDeviceChange}
-            onStatusChange={handleStatusChange}
-            onQuantityChange={handleQuantityChange}
-            onDeviceClick={handleDeviceClick}
-            onSelectAll={handleSelectAll}
-            onSaveDevices={handleSaveDevices}
-            canFinishOS={canFinishOS}
-            canSave={isTreatmentService || (!state.isLoading && state.devices.length > 0)}
-            onProductClear={() => dispatch({ type: 'CLEAR_SELECTED_PRODUCT' })}
-          />
+          <RequireRole allow={["admin", "controlador"]}>
+            <ServiceActivity
+              serviceType={serviceType}
+              targetPest={targetPest}
+              location={location}
+              observations={observations}
+              applicationMethod={applicationMethod}
+              productAmount={productAmount}
+              state={state}
+              startTime={state.startTime}
+              endTime={state.endTime}
+              isLoading={state.isLoading}
+              showDeviceModal={showDeviceModal}
+              onServiceTypeChange={handleServiceTypeChange}
+              onTargetPestChange={setTargetPest}
+              onLocationChange={setLocation}
+              onApplicationMethodChange={setApplicationMethod}
+              onProductAmountChange={setProductAmount}
+              onObservationsChange={setObservations}
+              onOpenDeviceModal={handleOpenDeviceModal}
+              onCloseDeviceModal={() => setShowDeviceModal(false)}
+              onFinishOS={handleFinishOS}
+              onApproveOS={() => setShowApprovalModal(true)}
+              onProductSelect={(product) => {
+                dispatch({
+                  type: 'SET_SELECTED_PRODUCT',
+                  payload: {
+                    name: product.name,
+                    activeIngredient: product.activeIngredient,
+                    chemicalGroup: product.chemicalGroup,
+                    registration: product.registration,
+                    batch: product.batch,
+                    validity: product.expirationDate,
+                    quantity: product.measure,
+                    dilution: product.diluent
+                  }
+                });
+              }}
+              onDeviceChange={handleDeviceChange}
+              onStatusChange={handleStatusChange}
+              onQuantityChange={handleQuantityChange}
+              onDeviceClick={handleDeviceClick}
+              onSelectAll={handleSelectAll}
+              onSaveDevices={handleSaveDevices}
+              canFinishOS={canFinishOS}
+              canSave={isTreatmentService || (!state.isLoading && state.devices.length > 0)}
+              onProductClear={() => dispatch({ type: 'CLEAR_SELECTED_PRODUCT' })}
+            />
+          </RequireRole>
         )}
-        {activeTab === 'settings' && <AdminPage />}
+        {activeTab === 'downloads' && (
+          <RequireRole allow={["admin", "controlador", "cliente"]}>
+            <div className="px-4 py-6">
+              <DownloadsManagement />
+            </div>
+          </RequireRole>
+        )}
+        {activeTab === 'settings' && (
+          <RequireRole allow={["admin"]}>
+            <AdminPage />
+          </RequireRole>
+        )}
       </div>
 
       {/* Notificações removidas */}

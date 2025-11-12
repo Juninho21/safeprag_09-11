@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 // import { toast } from 'react-toastify';
 import { AdminTabs } from './AdminTabs';
+import { PlanoMensalPage } from './Billing/PlanoMensalPage';
 import BackupMaintenance from './BackupMaintenance/BackupMaintenance';
 import { ClientForm } from './ClientForm';
 import { ProductForm } from './ProductForm';
@@ -13,6 +14,7 @@ import DownloadsManagement from './ServiceOrders/DownloadsManagement';
 import { Link } from 'react-router-dom';
 import { MigrationTool } from './MigrationTool';
 import * as companyService from '../services/companyService';
+import AdminUsers from './AdminUsers';
 
 interface CompanyData {
   id?: number;
@@ -760,6 +762,12 @@ export const AdminPage = () => {
               </div>
             )}
 
+            {activeTab === 'gestao-usuarios' && (
+              <div className="bg-white shadow rounded-lg p-0">
+                <AdminUsers />
+              </div>
+            )}
+
             {activeTab === 'usuarios' && (
               <div className="bg-white shadow rounded-lg p-3 sm:p-6">
                 <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-4 sm:mb-6">Usuários</h2>
@@ -1000,6 +1008,12 @@ export const AdminPage = () => {
             {activeTab === 'backup' && (
               <div className="bg-white shadow rounded-lg p-3 sm:p-6">
                 <BackupMaintenance />
+              </div>
+            )}
+
+            {activeTab === 'plano-mensal' && (
+              <div className="bg-white shadow rounded-lg p-3 sm:p-6">
+                <PlanoMensalPage />
               </div>
             )}
           </div>

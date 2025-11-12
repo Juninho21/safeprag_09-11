@@ -14,8 +14,13 @@ import { generateServiceOrderPDF } from '../../services/pdfService';
 import { activityService } from '../../services/activityService';
 import { ServiceOrderPDFData } from '../../types/pdf.types';
 import * as ordemServicoService from '../../services/ordemServicoService';
+import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { SystemMessageBox } from '../../components/SystemMessageBox';
 
 export function SchedulingPage() {
+  const { role } = useAuth();
+  const navigate = useNavigate();
   const [clients, setClients] = useState<Schedule[]>([]);
   const [selectedClient, setSelectedClient] = useState<Schedule | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -26,6 +31,8 @@ export function SchedulingPage() {
   const [hasActiveOS, setHasActiveOS] = useState(false);
   const [checkingActiveOS, setCheckingActiveOS] = useState(false);
   const [endTime, setEndTime] = useState<string | null>(null);
+  const [messageOpen, setMessageOpen] = useState(false);
+  const [messageConfig, setMessageConfig] = useState<{ title?: string; message: string; variant?: 'warning' | 'error' | 'info'; primaryLabel?: string; onPrimary?: () => void; secondaryLabel?: string; onSecondary?: () => void } | null>(null);
 
   useEffect(() => {
     loadSchedules();
@@ -137,10 +144,56 @@ export function SchedulingPage() {
       
     } catch (error: any) {
       console.error('Erro ao iniciar serviço:', error);
-      // toast.error(`Erro ao iniciar serviço: ${error.message}`);
-      if (error.message.includes('duplicate key value violates unique constraint')) {
-        // toast.error('Você já possui uma Ordem de Serviço em andamento. Finalize-a antes de iniciar uma nova.');
+      const msg = error?.message ? String(error.message) : 'Erro ao iniciar serviço';
+      if (msg.toLowerCase().includes('assinatura inativa')) {
+        const isController = role === 'controlador';
+        const isAdmin = role === 'admin';
+        if (isController) {
+          setMessageConfig({
+            title: 'Atenção',
+            message: 'Não é possível iniciar ordem de serviço, entre em contato com o seu gestor!',
+            variant: 'warning',
+            primaryLabel: 'Entendi',
+            onPrimary: () => setMessageOpen(false),
+          });
+          setMessageOpen(true);
+        } else if (isAdmin) {
+          setMessageConfig({
+            title: 'Assinatura inativa',
+            message: 'Assinatura inativa. Não é possível iniciar ordem de serviço, escolha um plano!',
+            variant: 'error',
+            primaryLabel: 'Escolher plano',
+            onPrimary: () => {
+              setMessageOpen(false);
+              navigate('/configuracoes/plano-mensal');
+            },
+            secondaryLabel: 'Cancelar',
+            onSecondary: () => setMessageOpen(false),
+          });
+          setMessageOpen(true);
+        } else {
+          setMessageConfig({
+            title: 'Atenção',
+            message: 'Assinatura inativa. Entre em contato com o administrador.',
+            variant: 'warning',
+            primaryLabel: 'Ok',
+            onPrimary: () => setMessageOpen(false),
+          });
+          setMessageOpen(true);
+        }
+        return;
+      }
+      if (error?.message?.includes('duplicate key value violates unique constraint')) {
         console.error('Tentativa de iniciar uma segunda OS em andamento pelo mesmo usuário.');
+      } else {
+        setMessageConfig({
+          title: 'Erro',
+          message: msg,
+          variant: 'error',
+          primaryLabel: 'Ok',
+          onPrimary: () => setMessageOpen(false),
+        });
+        setMessageOpen(true);
       }
     }
   };
@@ -558,6 +611,17 @@ export function SchedulingPage() {
         <NewScheduleModal
           onClose={() => setIsNewScheduleModalOpen(false)}
           onSuccess={loadSchedules}
+        />
+      )}
+      {messageConfig && (
+        <SystemMessageBox
+          isOpen={messageOpen}
+          onClose={() => setMessageOpen(false)}
+          title={messageConfig.title}
+          message={messageConfig.message}
+          variant={messageConfig.variant}
+          primaryAction={{ label: messageConfig.primaryLabel || 'Ok', onClick: messageConfig.onPrimary || (() => setMessageOpen(false)) }}
+          secondaryAction={messageConfig.secondaryLabel && messageConfig.onSecondary ? { label: messageConfig.secondaryLabel, onClick: messageConfig.onSecondary } : undefined}
         />
       )}
     </div>

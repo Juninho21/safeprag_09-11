@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Users, Package, FileText, ClipboardList, Database, Download, Cloud, ChevronDown } from 'lucide-react';
 
 interface AdminTabsProps {
@@ -9,14 +9,17 @@ interface AdminTabsProps {
 
 export const AdminTabs: React.FC<AdminTabsProps> = ({ activeTab, onTabChange }) => {
   const location = useLocation();
+  const navigate = useNavigate();
 
   const tabs = [
     { id: 'empresa', label: 'Empresa', icon: Building2 },
+    { id: 'gestao-usuarios', label: 'Usuários', icon: Users },
     { id: 'usuarios', label: 'Assinaturas', icon: Users },
     { id: 'clientes', label: 'Clientes', icon: Users },
     { id: 'produtos', label: 'Produtos', icon: Package },
     { id: 'downloads', label: 'Downloads', icon: Download },
-    { id: 'backup', label: 'Backup', icon: Database }
+    { id: 'backup', label: 'Backup', icon: Database },
+    { id: 'plano-mensal', label: 'Plano de Assinatura', icon: FileText }
   ];
 
   return (
@@ -28,7 +31,9 @@ export const AdminTabs: React.FC<AdminTabsProps> = ({ activeTab, onTabChange }) 
           <select
             id="admin-tab-select"
             value={activeTab}
-            onChange={(e) => onTabChange(e.target.value)}
+            onChange={(e) => {
+              onTabChange(e.target.value);
+            }}
             className="block appearance-none w-full bg-gray-100 border border-gray-300 text-gray-700 py-2 px-4 pr-8 rounded-lg leading-tight focus:outline-none focus:bg-white focus:border-blue-500"
           >
             {tabs.map((tab) => (
